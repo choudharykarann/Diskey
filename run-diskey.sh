@@ -38,6 +38,7 @@ cp -X "$binary_dir/DiskeyNativeBridge" "$app/Contents/MacOS/DiskeyNativeBridge"
 cp -X target/release/diskey-engine "$app/Contents/MacOS/diskey-engine"
 cp -X Diskey-Info.plist "$app/Contents/Info.plist"
 cp -X Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cp -X Resources/AppIcon.png "$app/Contents/Resources/AppIcon.png"
 # macOS ties privacy permissions to the signing identity; ad hoc signatures change with every build.
 identity="${DISKEY_SIGN_IDENTITY:-}"
 if [ -z "$identity" ]; then

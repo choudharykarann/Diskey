@@ -22,5 +22,12 @@ struct DiskeyApp: App {
 @MainActor
 final class DiskeyAppDelegate: NSObject, NSApplicationDelegate {
     weak var session: DiskeySession?
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // macOS adds a backing plate to bundle icons that are not a full rounded square.
+        // An image set at runtime is shown in the Dock as drawn.
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "png"), let icon = NSImage(contentsOf: url) {
+            NSApplication.shared.applicationIconImage = icon
+        }
+    }
     func applicationWillTerminate(_ notification: Notification) { session?.shutdown() }
 }
