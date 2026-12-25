@@ -3,6 +3,8 @@ name = "DiskeyEngine"
 version = "0.1.0"
 edition.workspace = true
 description = "Evidence-based storage analysis and cleanup planning for Diskey"
+license = "GPL-3.0-only"
+repository = "https://github.com/choudharykarann/Diskey"
 publish = false
 
 [lib]
