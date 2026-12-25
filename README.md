@@ -1,62 +1,138 @@
-# Diskey
+<p align="center">
+  <img src="assets/icon.png" width="128" height="128" alt="Diskey icon">
+</p>
 
-Diskey finds storage used by apps and development tools on your Mac and lets you review recognized cleanup candidates. All scanning takes place on your Mac.
+<h1 align="center">Diskey</h1>
 
-The Rust engine lives in [DiskeyEngine](DiskeyEngine/README.md). It powers Cleanup Review, including ownership checks, recoverable cache moves, and native Trash. DiskeyCore still provides storage exploration and file search.
+<p align="center">
+  A free, open source storage cleaner and app uninstaller for macOS.<br>
+  See what is using your disk, decide what goes, and get it back if you change your mind.
+</p>
 
-## Run on your Mac
+<p align="center">
+  <a href="https://github.com/choudharykarann/Diskey/actions/workflows/diskey-engine.yml"><img src="https://github.com/choudharykarann/Diskey/actions/workflows/diskey-engine.yml/badge.svg" alt="Build status"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/macOS-13%2B-lightgrey.svg" alt="macOS 13 or later">
+  <img src="https://img.shields.io/badge/Swift-5.9-orange.svg" alt="Swift 5.9">
+  <img src="https://img.shields.io/badge/Rust-2024%20edition-brown.svg" alt="Rust 2024 edition">
+</p>
 
-Use macOS 13 or newer, a current stable Rust toolchain, and Swift 5.9 or newer from Xcode or the Xcode Command Line Tools. If you need the Command Line Tools, run `xcode-select --install` in Terminal and finish the installation.
+<p align="center">
+  <img src="assets/screenshots/overview.png" width="820" alt="Diskey overview: one button to scan the Mac, with summary cards for cleanup, system data and applications">
+</p>
 
-Open Terminal and run these commands if Diskey is in the iCloud Drive folder from this workspace:
+> [!IMPORTANT]
+> Diskey is early software. There is no signed, notarized download yet, so for now you build it from source. It moves files on your Mac, so read [How Diskey keeps your files safe](#how-diskey-keeps-your-files-safe) and [Known limits](#known-limits) before you rely on it.
+
+## Why Diskey
+
+Mac cleaners tend to be expensive, closed, and vague about what they remove. Diskey is the opposite on purpose:
+
+- **Nothing leaves your Mac.** Diskey makes no network connections. There is no account, telemetry, or update check.
+- **Nothing is removed without you.** Scanning only reads. Every removal goes through a review that shows the exact paths.
+- **Removals are reversible.** Caches and uninstalled apps move to a recovery area first, and from there to the macOS Trash. The engine has no permanent delete.
+- **The code is all here.** A native SwiftUI app on top of a Rust engine with no `unsafe` code, which you can read, build, and test yourself.
+
+## What it does
+
+| | |
+| --- | --- |
+| <img src="assets/screenshots/cleanup.png" width="460" alt="Cleanup screen listing cache folders with sizes"> | **Cleanup**<br>Finds caches from apps and developer tools that can be recreated. Each one is checked against a curated rule, the app that owns it, and whether that app is running. **Select Safe Items** picks only what Diskey can move and restore. |
+| <img src="assets/screenshots/applications.png" width="460" alt="Applications screen listing installed apps"> | **Applications**<br>Uninstalls an app together with the files that provably belong to it. Settings and data are yours to tick; files shared with other apps, and matches by name only, are kept. Apps built into macOS are protected. |
+| <img src="assets/screenshots/space-explorer.png" width="460" alt="Space Explorer showing folders with size bars"> | **Space Explorer**<br>Browse any folder by size, with a bar showing each item's share. After the first scan, only folders that changed are scanned again. |
+| <img src="assets/screenshots/system-data.png" width="460" alt="System Data screen breaking storage into groups"> | **System Data**<br>Breaks down the storage macOS lumps together as "System Data": caches, logs, app support, developer folders, and containers. |
+
+More tools in the sidebar:
+
+- **Leftovers** finds files left behind by apps you already removed.
+- **Project Builds** lists folders your coding projects can recreate, such as `node_modules`, Rust `target`, Swift `.build`, `.next`, CocoaPods `Pods`, and Python virtual environments. Your code is never touched.
+- **Large Items** surfaces old installers, AI models, backups, and virtual machines. Nothing is selected for you.
+- **Duplicate Files** groups identical files by size, a hash, and then a byte-by-byte comparison. At least one copy in each group is always kept.
+- **File Search** uses Spotlight to find files and apps by name, with a deeper folder search when you ask for one.
+- **Trash** reviews your Trash and permanently deletes the items you confirm.
+
+## How Diskey keeps your files safe
+
+A cleaner earns trust by what it refuses to do. These rules are enforced in the engine and covered by its tests:
+
+- **Finding, measuring, reviewing, and moving are separate steps.** A scan report, a saved result, or a search hit can never authorize a removal by itself.
+- **Everything is checked again right before a move:** the location, who owns it, that the file is the same one that was scanned, and whether its app is running.
+- **Review plans are single use and expire** after ten minutes. An old approval cannot be replayed.
+- **Symbolic links are not followed** into unrelated data, and files that were swapped after the scan are rejected.
+- **Unclear ownership means keep.** Shared containers, app groups, and name-only matches are shown but not removed.
+- **Running apps block removal** of their own files.
+- **Moves are journaled.** Recovery records survive a crash or restart, and restoring never overwrites an existing file.
+- **No root helper.** Diskey never asks for an administrator password and never runs an app's uninstall scripts. Apps that need their vendor's uninstaller are pointed there.
+
+The one place files are permanently deleted is the **Trash** screen, which is separate from the engine, shows the path, and asks you to confirm each time.
+
+Sizes are reported honestly. Diskey tells you when a measurement is incomplete, and items in Recovery or Trash still use disk space until you empty the Trash.
+
+## Privacy
+
+Diskey reads file names, sizes, and app metadata on your Mac and keeps the results on your Mac.
+
+- Scan results are saved in `~/Library/Application Support/Diskey/Snapshots` so the app opens with your last results. Turn this off, or clear it, in Settings.
+- Recovery data lives in `~/Library/Application Support/DiskeyEngine`.
+- Diskey works without extra permissions, but macOS hides the Trash and files in Downloads, Desktop, and Documents from apps without **Full Disk Access**. Grant it in System Settings → Privacy & Security → Full Disk Access if you want the Trash screen and complete search results.
+
+## Build and run
+
+You need:
+
+- macOS 13 or later
+- Xcode 15 or later (the Swift tests need full Xcode, not only the Command Line Tools)
+- A current stable [Rust toolchain](https://rustup.rs) (1.85 or later)
 
 ```sh
-cd "$HOME/Library/Mobile Documents/com~apple~CloudDocs/Documents/Diskey"
-sh ./run-diskey.sh
+git clone https://github.com/choudharykarann/Diskey.git
+cd Diskey
+sh run-diskey.sh
 ```
 
-If you copied the project elsewhere, change to that folder before running `sh ./run-diskey.sh`. The script builds Diskey and opens it from your Mac’s temporary folder.
+The script builds the Swift app and the Rust engine, assembles `Diskey.app` in `~/Applications`, signs it, and opens it. Set `DISKEY_APP_DIR` to stage it somewhere else.
 
-## Search your Mac
+**Signing.** macOS ties permissions such as Full Disk Access to an app's signature. The script signs with the first "Apple Development" certificate in your keychain, or with the identity named in `DISKEY_SIGN_IDENTITY`. Without a certificate it falls back to an ad hoc signature, which works but makes macOS forget granted permissions on every rebuild. A free Apple ID can create a development certificate in Xcode → Settings → Accounts → Manage Certificates.
 
-Choose **Scan My Mac** or enter a file search on the welcome screen. Diskey reads names and file sizes on the startup disk in the background. The progress screen shows the current path and item count. **Cancel** ends the scan. The index stays in memory while the scan screen is open.
+Diskey is developed and tested on Apple silicon. Building on Intel Macs should work but is not tested.
 
-- Type `delete YouTube` or `find YouTube` to search filenames, folder names and installed app names. Compare the paths and sizes, choose **Review…**, then confirm the specific item. Personal files and eligible installed apps can be moved to Trash. System locations, hidden data, and the user Library are available for inspection. Recognized Library caches have a dedicated cleanup review.
-- Open **Scan limits** to see unreadable and skipped locations. Symbolic links, other mounted volumes and alternate system mounts are excluded from totals. Disk-wide totals may differ from macOS Storage Settings.
-
-Diskey performs these actions directly on the Mac. The review shows the paths it will move, and the result reports success or failure for each one. After a move, Diskey scans again to refresh the results.
-
-## Other scans
-
-Type `clean up my mac`, choose **Find Cleanup Candidates**, or choose **Review Cleanup** from storage exploration. The engine checks installed and registered applications, running apps and processes, cache layouts, and previous ownership observations. Scanning shows progress and reports inaccessible or incomplete locations. Possible leftovers and unknown activity remain review-only.
-
-Select recognized caches, choose **Review Selected**, and review the refreshed paths, sizes, and consequences. **Move to Recovery** rechecks activity and file identities, writes a recovery journal, and moves each eligible cache into private recovery storage. Open **Recovery** to restore an item or move it to macOS Trash. Restore never replaces an existing item. Recovery and Trash still occupy disk space; the engine does not permanently delete files.
-
-**Scan System Data** provides storage inspection, with **Review Cleanup** opening the engine's cleanup review. **Scan other Library storage** includes general caches, logs, app support, developer folders, and containers. These measurements can differ from macOS Storage Settings.
-
-To explore another folder, click **Choose Folder to Scan** and select **Downloads** in the folder picker. Select a result to see its explanation and full path. Use the arrow on a folder row to open it, **Back** to return, and **Show in Finder** to reveal the selection. With the list focused, use the arrow keys to select a row and Return to open a selected folder.
-
-Diskey adds up file lengths. An incomplete total includes only the data Diskey could measure. Symbolic links are skipped. Compression, clones, and other shared storage can make the amount you could recover differ from the displayed size.
-
-## Find duplicate files
-
-Open **Duplicate Files** from the sidebar or the welcome screen and choose **Find Duplicates**. Diskey searches every folder you can open on the startup disk, except macOS system folders (`/System`, `/Library`, `/private`, `/usr` and similar) and each user's `~/Library`, where copies belong to apps. Hidden folders are skipped unless you turn on **Include hidden folders**; they mostly hold app and developer-tool files. Files in iCloud that aren't downloaded are skipped so the search never downloads them. Apps, packages, and photo libraries are treated as single items and not searched inside.
-
-Files are grouped by size, then compared by a sample of their start and end, a SHA-256 hash, and finally byte by byte. Only files at least as large as the **Minimum size** (1 MB by default) are compared. The largest groups are listed first.
-
-Tick the copies you don't need, or choose **Select Extra Copies** to keep the oldest copy in each group, then **Move to Trash…**. Diskey never lets you select every copy in a group. Before moving anything, it confirms that the copy you're keeping and each selected copy are unchanged since the scan. Sizes are file lengths; copies that share storage as APFS clones can free less space than shown.
-
-The engine command is `diskey-engine duplicates --root / [--exclude PATH] [--min-bytes N] [--include-hidden]`.
-
-## Permanently delete items from Trash
-
-Open **Review Trash** from the welcome screen or cleanup results. Find the item in your home Trash, choose **Delete Permanently…**, then check the path and confirm. This action can’t be undone.
-
-## Run scanner tests
+## Tests
 
 ```sh
 cargo test --workspace --locked
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
 swift test --disable-sandbox --jobs 2
 ```
 
-`DiskeyEngine` contains the Rust cleanup engine. `Sources/DiskeyNativeBridge` supplies macOS app, signing, process, and Trash APIs. `Sources/DiskeyCore` contains storage exploration and the engine session client. `Sources/Diskey` contains the SwiftUI interface and the macOS folder picker and Finder integration.
+The tests create temporary fixture folders and apps. They never touch your installed apps or personal files, and contributions must keep it that way.
+
+## How it is built
+
+```text
+Sources/Diskey              SwiftUI app: screens, navigation, saved results
+Sources/DiskeyCore          Shared Swift logic: engine client, search, folder scanning, Trash
+Sources/DiskeyNativeBridge  Small helper for macOS-only facts: signatures, running apps, native Trash
+DiskeyEngine                Rust engine: discovery, ownership, review plans, recovery, uninstall
+DiskeyEngine/rules          The curated cache rules the Cleanup screen relies on
+```
+
+The app talks to the engine as a separate process over JSON lines, so the part that moves files is small, has no user interface, and can be tested on its own. The engine also works as a command line tool; see [DiskeyEngine/README.md](DiskeyEngine/README.md).
+
+## Known limits
+
+- No prebuilt download, automatic updates, or Mac App Store version.
+- The uninstaller finds files through bundle identifiers, containers, app groups, and registration data. Apps that store data in unusual places will leave files behind, and Diskey will not guess.
+- Privileged helpers, system extensions, and other users' data are reported for manual removal, not removed.
+- Uninstalling an app that lives on a different volume from your home folder is not supported.
+- Cleanup rules cover common apps and developer tools, not everything.
+- Only macOS is supported.
+- Diskey has not been benchmarked against other cleaners, and we make no claim that it finds more or is safer than any of them.
+
+## Contributing
+
+Bug reports, new cleanup rules, and fixes are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report anything that could remove the wrong file through the private channel described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Diskey is free software, released under the [GNU General Public License v3.0](LICENSE). You may use, study, share, and change it; if you distribute a changed version, you must share its source under the same license. It comes with no warranty.
